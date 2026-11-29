@@ -8,6 +8,7 @@ Fork of [jackwener/opencli](https://github.com/jackwener/opencli) (Apache-2.0), 
 | Smart file upload | `src/browser/upload.ts` | `opencli browser <s> attach <files...>` |
 | MCP server with one tool, `act` | `src/mcp/` | `opencli mcp` |
 | `open` no longer waits forever | `src/commands/browser.ts` | `opencli browser <s> open <url> --timeout 15` |
+| Colab in a background window | `clis/colab/`, `scripts/colab-browser-open.sh` | `opencli colab open`, `status`, `close`; research: [colab-background-notebook.md](./colab-background-notebook.md) |
 
 Diagram of the agent loop: [act-loop.drawio](./act-loop.drawio) (open at app.diagrams.net).
 
@@ -106,6 +107,15 @@ Files can be local paths, `http(s)` URLs or `data:` URIs. Drop and paste carry a
 Known limits: `drop` and `paste` are script events, not trusted ones; sites that check `isTrusted` ignore them. A trusted drag needs `Input.dispatchDragEvent` added to the extension's CDP allowlist (`extension/src/background.ts`), which means loading this fork's extension.
 
 `{"code":-32000,"message":"Not allowed"}` comes from Chrome refusing `DOM.setFileInputFiles` over `chrome.debugger` (crbug 928255). The extension has to use file-chooser interception; an old CLI or extension does not. Fix: update the CLI and reload the extension so both match. "Allow access to file URLs" is not known to be required.
+
+## Colab notebook jobs in the background
+
+- `opencli --profile <id> colab open [url|drive-id]`: opens or reuses one Colab tab in the adapter window, which is created unfocused, so Chrome is not raised. With no argument it opens the scratch notebook that colab-mcp uses.
+- `colab status`: shows whether the tab is open, signed in, runtime connected, runtime type, `Bridge` and `Warning`. It reads only and clicks nothing.
+- `colab close`: disconnects and deletes the runtime (answers Colab's own confirm for that), then closes the tab. `--keep-runtime` closes only the tab.
+- Google's [colab-mcp](https://github.com/googlecolab/colab-mcp) opens its notebook with Python `webbrowser`. Register it with the shim so that open goes to `colab open`: `claude mcp add colab-mcp -e BROWSER="$PWD/scripts/colab-browser-open.sh" -e OPENCLI_PROFILE=<id> -- uvx git+https://github.com/googlecolab/colab-mcp`.
+- `Bridge: WAITING` means Colab asks "Connect to a local Colab MCP server". The owner confirms it; agents do not click it.
+- Rules, the hosted endpoint (no browser at all) and job best practices: [colab-background-notebook.md](./colab-background-notebook.md).
 
 ## Logs
 
