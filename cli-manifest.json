@@ -6721,6 +6721,90 @@
     "sourceFile": "coingecko/trending.js"
   },
   {
+    "site": "colab",
+    "name": "close",
+    "description": "End a Colab job: disconnect and delete the runtime (stops compute units), then close the Colab tab. Run it after every job.",
+    "access": "write",
+    "domain": "colab.research.google.com",
+    "strategy": "cookie",
+    "browser": true,
+    "args": [
+      {
+        "name": "keep-runtime",
+        "type": "boolean",
+        "required": false,
+        "help": "Only close the tab; leave the runtime assigned (it keeps burning units until Colab times it out)"
+      }
+    ],
+    "columns": [
+      "Runtime",
+      "How",
+      "Tab"
+    ],
+    "type": "js",
+    "modulePath": "colab/close.js",
+    "sourceFile": "colab/close.js",
+    "navigateBefore": false,
+    "siteSession": "persistent"
+  },
+  {
+    "site": "colab",
+    "name": "open",
+    "description": "Open (or reuse) one Colab notebook tab in the background adapter window without raising Chrome. Pass the colab-mcp URL (with #mcpProxyToken=…) to attach the agent bridge.",
+    "access": "read",
+    "domain": "colab.research.google.com",
+    "strategy": "cookie",
+    "browser": true,
+    "args": [
+      {
+        "name": "url",
+        "type": "str",
+        "required": false,
+        "positional": true,
+        "help": "Colab URL or Drive file id (default: the scratch notebook colab-mcp uses)"
+      }
+    ],
+    "columns": [
+      "Tab",
+      "SignedIn",
+      "Runtime",
+      "RuntimeType",
+      "Bridge",
+      "Warning",
+      "Url"
+    ],
+    "type": "js",
+    "modulePath": "colab/open.js",
+    "sourceFile": "colab/open.js",
+    "navigateBefore": false,
+    "siteSession": "persistent"
+  },
+  {
+    "site": "colab",
+    "name": "status",
+    "description": "Report the Colab tab: open?, signed in?, runtime connected?, runtime type, unit balance when shown, any Google warning. Reads only; clicks nothing.",
+    "access": "read",
+    "domain": "colab.research.google.com",
+    "strategy": "cookie",
+    "browser": true,
+    "args": [],
+    "columns": [
+      "Tab",
+      "SignedIn",
+      "Runtime",
+      "RuntimeType",
+      "Units",
+      "Bridge",
+      "Warning",
+      "Url"
+    ],
+    "type": "js",
+    "modulePath": "colab/status.js",
+    "sourceFile": "colab/status.js",
+    "navigateBefore": false,
+    "siteSession": "persistent"
+  },
+  {
     "site": "confluence",
     "name": "create",
     "description": "Create a Confluence page from Markdown or storage XHTML",
