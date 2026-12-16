@@ -21,7 +21,7 @@ import { renderScreen } from './screen.js';
 import { describeEach, runEach } from '../browser/each.js';
 import { hintFor, PLAYBOOK, readLog } from './troubleshoot.js';
 
-export const VERBS = ['open', 'look', 'click', 'type', 'key', 'upload', 'wait', 'scroll', 'read', 'images', 'save', 'shot', 'each', 'queue', 'done', 'help', 'debug'] as const;
+export const VERBS = ['open', 'look', 'click', 'drag', 'type', 'key', 'upload', 'wait', 'scroll', 'read', 'images', 'save', 'shot', 'each', 'queue', 'done', 'help', 'debug'] as const;
 export type Verb = typeof VERBS[number];
 
 export interface ActInput {
@@ -29,6 +29,8 @@ export interface ActInput {
   session?: string;
   /** click/type/upload/read/save: ref number, CSS selector, or "x,y". */
   target?: string | number;
+  /** drag: drop target, ref number, CSS selector or label:<name>. */
+  to?: string | number;
   url?: string;
   text?: string;
   /** type: press Enter after typing. */
@@ -117,6 +119,7 @@ export function parseActInput(raw: unknown): ActInput | ActPlan | string {
     if (e) return e;
   }
   if (a.target !== undefined && typeof a.target !== 'string' && typeof a.target !== 'number') return 'target must be a ref number, a CSS selector or "x,y"';
+  if (a.to !== undefined && typeof a.to !== 'string' && typeof a.to !== 'number') return 'to must be a ref number or a CSS selector';
   if (a.files !== undefined && !(Array.isArray(a.files) && a.files.every((f) => typeof f === 'string'))) return 'files must be an array of file paths';
   if (a.seconds !== undefined && !(typeof a.seconds === 'number' && a.seconds >= 0)) return 'seconds must be a number >= 0';
   if (a.max !== undefined && !(typeof a.max === 'number' && a.max >= 1)) return 'max must be a number >= 1';
@@ -132,7 +135,7 @@ export function parseActInput(raw: unknown): ActInput | ActPlan | string {
   if (a.save !== undefined && a.do === 'each' && typeof a.save !== 'string') return 'save must be a file path';
   const need = (k: string) => (a[k] === undefined || a[k] === '' ? `do=${String(a.do)} needs ${k}` : null);
   const required: Record<string, string[]> = {
-    open: ['url'], click: ['target'], type: ['target', 'text'], key: ['key'], upload: ['files'], save: ['target'],
+    open: ['url'], click: ['target'], drag: ['target', 'to'], type: ['target', 'text'], key: ['key'], upload: ['files'], save: ['target'],
   };
   for (const k of required[a.do] ?? []) {
     const e = need(k);
@@ -474,6 +477,18 @@ async function actInner(page: IPage, input: ActInput, opts: { screen?: boolean }
       }
       case 'look':
         return { ok: true, text: `OK look ${ms()}${await tail()}` };
+      case 'drag': {
+        if (target === undefined) return fail('drag needs target (the element to pick up)', 'Pass the ref of the element to drag.');
+        let dest = String(input.to);
+        if (/^label:/i.test(dest)) {
+          const found = await resolveLabel(page, dest.slice(6));
+          if (typeof found !== 'string') return fail(`no drop target labelled "${dest.slice(6)}"`, 'Pass the ref number of the drop target from OPTIONS.');
+          dest = found;
+        }
+        if (typeof page.drag !== 'function') return fail('drag is not supported by this browser backend', 'Use click or upload instead.');
+        const r = await page.drag(target, dest);
+        return { ok: r.dragged, text: `${r.dragged ? 'OK' : 'ERR'} drag ${target} -> ${dest} ${ms()}${await tail()}` };
+      }
       case 'click': {
         const r = await preciseClick(page, target as string, { expect: input.expect, force: input.force, session: input.session });
         const good = r.verdict === 'PASS' || r.verdict === 'NO_CHANGE';

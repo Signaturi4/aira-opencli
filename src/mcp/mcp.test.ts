@@ -130,6 +130,8 @@ describe('act input', () => {
   it('rejects unknown verbs and missing fields', () => {
     expect(parseActInput({ do: 'dance' })).toMatch(/do must be one of/);
     expect(parseActInput({ do: 'click' })).toBe('do=click needs target');
+    expect(parseActInput({ do: 'drag', target: 3 })).toBe('do=drag needs to');
+    expect(parseActInput({ do: 'drag', target: 3, to: 7 })).toMatchObject({ do: 'drag', target: 3, to: 7 });
     expect(parseActInput({ do: 'wait' })).toMatch(/needs one of/);
     expect(parseActInput({ steps: [{ do: 'click' }] })).toBe('steps[0]: do=click needs target');
   });
