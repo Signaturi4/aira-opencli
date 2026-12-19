@@ -9,7 +9,7 @@ export type RichNode =
   | { text: string }
   | { tag: string; attrs: Record<string, string>; children: RichNode[] };
 
-export interface RichHtmlStats {
+interface RichHtmlStats {
   nodes: number;
   images: number;
   links: number;
@@ -18,7 +18,7 @@ export interface RichHtmlStats {
 }
 
 /** Tags an email signature or simple rich text needs. Anything else is unwrapped, not kept. */
-export const ALLOWED_TAGS = new Set([
+const ALLOWED_TAGS = new Set([
   'table', 'tbody', 'thead', 'tr', 'td', 'th', 'div', 'span', 'p', 'a', 'img', 'br',
   'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4',
 ]);
