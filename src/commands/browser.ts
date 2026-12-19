@@ -1,4 +1,5 @@
 import { Command, InvalidArgumentError } from 'commander';
+import { parseRichHtml, buildInsertScript, buildPasteScript, plainTextOf, serializeRichNodes } from '../browser/rich-html.js';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -1983,6 +1984,53 @@ export function registerBrowserCommands(program: Command): Command {
         result = await page.evaluate(js);
       }
       emitResult(result);
+    }));
+
+  // ── paste-html: rich HTML into a contenteditable (Trusted Types safe) ──
+  //
+  // Gmail-style editors reject innerHTML and execCommand('insertHTML') under
+  // Trusted Types. This parses the file against an allowlist and builds DOM
+  // nodes in the page instead. Needs a focusable target; no clipboard, no keys.
+  addBrowserTabOption(
+    browser.command('paste-html')
+      .argument('<target>', 'Ref or CSS selector of a contenteditable element')
+      .requiredOption('--file <path>', 'HTML file to insert (allowlisted tags and attributes only)')
+      .description('Insert rich HTML into a contenteditable by building DOM nodes — JSON envelope {inserted, images, links, dropped}'),
+  )
+    .action(browserAction(async (page, target, opts) => {
+      const { readFileSync } = await import('node:fs');
+      const html = readFileSync(opts.file, 'utf8');
+      const { nodes, stats } = parseRichHtml(html);
+      if (!page.focus) throw new Error('This browser session does not support focusing elements');
+      const focus = await page.focus(target);
+      if (!focus.focused) {
+        emitFailure({ code: 'not_focusable', message: `Could not focus "${target}" for rich-HTML insertion.` });
+        return;
+      }
+      // 1) Native path: a synthetic paste event carrying the sanitized HTML, handled by the editor itself.
+      const sanitized = serializeRichNodes(nodes);
+      const pasteRaw = await page.evaluate(buildPasteScript(sanitized, plainTextOf(nodes)));
+      const paste = typeof pasteRaw === 'string' ? JSON.parse(pasteRaw) : pasteRaw;
+      if (!paste.dispatched) {
+        emitFailure({ code: 'not_contenteditable', message: paste.reason ?? 'Focused element is not contenteditable.' });
+        return;
+      }
+      let method = 'paste-event';
+      let result = paste;
+      // 2) Fallback: build the nodes directly when the editor ignored the paste.
+      if (paste.images !== stats.images || paste.links !== stats.links) {
+        const raw = await page.evaluate(buildInsertScript(nodes));
+        result = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        method = 'dom-build';
+      }
+      emitResult({
+        inserted: true,
+        method,
+        images: result.images,
+        links: result.links,
+        text: result.text,
+        dropped: { tags: stats.droppedTags, attrs: stats.droppedAttrs },
+      });
     }));
 
   // ── Extract (content reading) ──
