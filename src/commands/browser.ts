@@ -1,5 +1,5 @@
 import { Command, InvalidArgumentError } from 'commander';
-import { parseRichHtml, buildInsertScript } from '../browser/rich-html.js';
+import { parseRichHtml, buildInsertScript, buildPasteScript, serializeRichNodes } from '../browser/rich-html.js';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -2007,14 +2007,25 @@ export function registerBrowserCommands(program: Command): Command {
         emitFailure({ code: 'not_focusable', message: `Could not focus "${target}" for rich-HTML insertion.` });
         return;
       }
-      const raw = await page.evaluate(buildInsertScript(nodes));
-      const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (!result.inserted) {
-        emitFailure({ code: 'not_contenteditable', message: result.reason ?? 'Focused element is not contenteditable.' });
+      // 1) Native path: a synthetic paste event carrying the sanitized HTML, handled by the editor itself.
+      const sanitized = serializeRichNodes(nodes);
+      const pasteRaw = await page.evaluate(buildPasteScript(sanitized));
+      const paste = typeof pasteRaw === 'string' ? JSON.parse(pasteRaw) : pasteRaw;
+      if (!paste.dispatched) {
+        emitFailure({ code: 'not_contenteditable', message: paste.reason ?? 'Focused element is not contenteditable.' });
         return;
+      }
+      let method = 'paste-event';
+      let result = paste;
+      // 2) Fallback: build the nodes directly when the editor ignored the paste.
+      if (paste.images !== stats.images || paste.links !== stats.links) {
+        const raw = await page.evaluate(buildInsertScript(nodes));
+        result = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        method = 'dom-build';
       }
       emitResult({
         inserted: true,
+        method,
         images: result.images,
         links: result.links,
         text: result.text,

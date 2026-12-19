@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInsertScript, isSafeUrl, parseRichHtml, type RichNode } from './rich-html.js';
+import { buildInsertScript, buildPasteScript, isSafeUrl, parseRichHtml, serializeRichNodes, type RichNode } from './rich-html.js';
 
 function tags(nodes: RichNode[]): string[] {
   const out: string[] = [];
@@ -63,6 +63,25 @@ describe('buildInsertScript', () => {
     const script = buildInsertScript(parseRichHtml('<p>hi</p>').nodes);
     expect(script).toContain('createElement');
     expect(script).toContain('appendChild');
+    expect(script).not.toMatch(/innerHTML|insertHTML|outerHTML/);
+  });
+});
+
+describe('serializeRichNodes', () => {
+  it('round-trips the allowlisted tree and escapes text and attributes', () => {
+    const src = '<table><tr><td><img src="https://a.test/x.png?a=1&amp;b=2" alt="A &quot;q&quot;"></td><td><a href="mailto:a@b.test">Tom &amp; Jerry &lt;3</a></td></tr></table>';
+    const once = parseRichHtml(src).nodes;
+    const again = parseRichHtml(serializeRichNodes(once)).nodes;
+    expect(again).toEqual(once);
+    expect(serializeRichNodes(once)).not.toMatch(/<script/i);
+  });
+});
+
+describe('buildPasteScript', () => {
+  it('dispatches a paste event with DataTransfer and no HTML sinks', () => {
+    const script = buildPasteScript('<p>hi</p>');
+    expect(script).toContain("new ClipboardEvent('paste'");
+    expect(script).toContain("setData('text/html'");
     expect(script).not.toMatch(/innerHTML|insertHTML|outerHTML/);
   });
 });

@@ -161,3 +161,38 @@ export function buildInsertScript(nodes: RichNode[]): string {
     });
   })()`;
 }
+
+/** Re-serialize the allowlisted tree to HTML, escaping text and attribute values. */
+export function serializeRichNodes(nodes: RichNode[]): string {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return nodes.map(n => {
+    if ('text' in n) return esc(n.text);
+    const attrs = Object.entries(n.attrs).map(([k, v]) => ` ${k}="${esc(v)}"`).join('');
+    if (VOID_TAGS.has(n.tag)) return `<${n.tag}${attrs}>`;
+    return `<${n.tag}${attrs}>${serializeRichNodes(n.children)}</${n.tag}>`;
+  }).join('');
+}
+
+/**
+ * Page-side paste: clears the focused contenteditable, then dispatches a synthetic
+ * `paste` event whose DataTransfer carries the sanitized HTML. The editor's own paste
+ * handler does the insertion, so its change tracking and sanitizer stay in charge.
+ * This is the technique upstream OpenCLI adapters use for rich editors.
+ */
+export function buildPasteScript(html: string): string {
+  return `(() => {
+    const el = document.activeElement;
+    if (!el || !el.isContentEditable) return JSON.stringify({ dispatched: false, reason: 'focused element is not contenteditable' });
+    while (el.firstChild) el.removeChild(el.firstChild);
+    const dt = new DataTransfer();
+    dt.setData('text/html', ${JSON.stringify(html)});
+    dt.setData('text/plain', el.innerText || '');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    return JSON.stringify({
+      dispatched: true,
+      images: el.querySelectorAll('img').length,
+      links: el.querySelectorAll('a').length,
+      text: el.innerText.slice(0, 200),
+    });
+  })()`;
+}
