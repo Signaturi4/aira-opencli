@@ -179,14 +179,23 @@ export function serializeRichNodes(nodes: RichNode[]): string {
  * handler does the insertion, so its change tracking and sanitizer stay in charge.
  * This is the technique upstream OpenCLI adapters use for rich editors.
  */
-export function buildPasteScript(html: string): string {
+/** Plain text of the tree, for the text/plain payload (block tags get a line break). */
+export function plainTextOf(nodes: RichNode[]): string {
+  return nodes.map(n => {
+    if ('text' in n) return n.text;
+    const inner = plainTextOf(n.children);
+    return ['td', 'th', 'div', 'p', 'li', 'tr', 'h1', 'h2', 'h3', 'h4'].includes(n.tag) ? inner + '\n' : inner;
+  }).join('');
+}
+
+export function buildPasteScript(html: string, plain: string): string {
   return `(() => {
     const el = document.activeElement;
     if (!el || !el.isContentEditable) return JSON.stringify({ dispatched: false, reason: 'focused element is not contenteditable' });
     while (el.firstChild) el.removeChild(el.firstChild);
     const dt = new DataTransfer();
     dt.setData('text/html', ${JSON.stringify(html)});
-    dt.setData('text/plain', el.innerText || '');
+    dt.setData('text/plain', ${JSON.stringify(plain)});
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
     return JSON.stringify({
       dispatched: true,

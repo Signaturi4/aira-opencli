@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInsertScript, buildPasteScript, isSafeUrl, parseRichHtml, serializeRichNodes, type RichNode } from './rich-html.js';
+import { buildInsertScript, buildPasteScript, isSafeUrl, parseRichHtml, plainTextOf, serializeRichNodes, type RichNode } from './rich-html.js';
 
 function tags(nodes: RichNode[]): string[] {
   const out: string[] = [];
@@ -79,9 +79,15 @@ describe('serializeRichNodes', () => {
 
 describe('buildPasteScript', () => {
   it('dispatches a paste event with DataTransfer and no HTML sinks', () => {
-    const script = buildPasteScript('<p>hi</p>');
+    const script = buildPasteScript('<p>hi</p>', 'hi');
     expect(script).toContain("new ClipboardEvent('paste'");
     expect(script).toContain("setData('text/html'");
     expect(script).not.toMatch(/innerHTML|insertHTML|outerHTML/);
+  });
+});
+
+describe('plainTextOf', () => {
+  it('keeps text in order and breaks lines after block tags', () => {
+    expect(plainTextOf(parseRichHtml('<div>Artem</div><div>AIRA</div>').nodes)).toBe('Artem\nAIRA\n');
   });
 });

@@ -1,5 +1,5 @@
 import { Command, InvalidArgumentError } from 'commander';
-import { parseRichHtml, buildInsertScript, buildPasteScript, serializeRichNodes } from '../browser/rich-html.js';
+import { parseRichHtml, buildInsertScript, buildPasteScript, plainTextOf, serializeRichNodes } from '../browser/rich-html.js';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -2009,7 +2009,7 @@ export function registerBrowserCommands(program: Command): Command {
       }
       // 1) Native path: a synthetic paste event carrying the sanitized HTML, handled by the editor itself.
       const sanitized = serializeRichNodes(nodes);
-      const pasteRaw = await page.evaluate(buildPasteScript(sanitized));
+      const pasteRaw = await page.evaluate(buildPasteScript(sanitized, plainTextOf(nodes)));
       const paste = typeof pasteRaw === 'string' ? JSON.parse(pasteRaw) : pasteRaw;
       if (!paste.dispatched) {
         emitFailure({ code: 'not_contenteditable', message: paste.reason ?? 'Focused element is not contenteditable.' });
